@@ -1,7 +1,9 @@
+// Package listener reports Prometheus metrics
 package listener
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
@@ -74,33 +76,34 @@ func (l *Listener) RunAsync() error {
 }
 
 func (l *Listener) launchSyslogServer() error {
-	server := syslog.NewServer()
-	server.SetFormat(syslog.RFC5424)
+	s := syslog.NewServer()
+	s.SetFormat(syslog.RFC5424)
 
 	handler := syslog.NewChannelHandler(l.channel)
-	server.SetHandler(handler)
+	s.SetHandler(handler)
 
 	host := fmt.Sprintf("%s:%d", l.SyslogHost, l.SyslogPort)
 	logger.InfoMsgf("launching syslog listener on %s", host)
-	server.ListenUDP(host)
+	//revive:disable-next-line:unhandled-error
+	s.ListenUDP(host)
 
-	return server.Boot()
+	return s.Boot()
 }
 
 func (l *Listener) loop() {
-	for log := range l.channel {
-		logger.DebugMsgf("received syslog event: %v+", log)
-		err := l.logEvent(log)
+	for i := range l.channel {
+		logger.DebugMsgf("received syslog event: %v+", i)
+		err := l.logEvent(i)
 		if err != nil {
 			panic(err)
 		}
 	}
 }
 
-func (l *Listener) logEvent(log format.LogParts) error {
-	data, ok := log["message"].(string)
+func (l *Listener) logEvent(parts format.LogParts) error {
+	data, ok := parts["message"].(string)
 	if !ok {
-		return fmt.Errorf("failed to cast message to string")
+		return errors.New("failed to cast message to string")
 	}
 
 	var m message
@@ -130,6 +133,7 @@ func (m message) IDStr() string {
 func (m message) Name(sensorNames map[int]string) string {
 	name := sensorNames[m.IDInt]
 	if name == "" {
+		//revive:disable-next-line:add-constant
 		name = fmt.Sprintf("%d", m.IDInt)
 	}
 	return name
@@ -142,6 +146,7 @@ func (m message) Tags(sensorNames map[int]string) map[string]string {
 	}
 }
 
+//revive:disable-next-line:line-length-limit
 func (m message) Metrics(sensorNames map[int]string) (metrics.MetricSet, error) {
 	t, err := time.Parse("2006-01-02 15:04:05", m.TimeStr)
 	if err != nil {
@@ -169,7 +174,8 @@ func (m message) Metrics(sensorNames map[int]string) (metrics.MetricSet, error) 
 			Value: fmt.Sprintf("%d", m.Humidity),
 		},
 		metrics.Metric{
-			Name:  "wh31e_battery",
+			Name: "wh31e_battery",
+			//revive:disable-next-line:add-constant
 			Type:  "gauge",
 			Tags:  tags,
 			Value: fmt.Sprintf("%d", m.Battery),
@@ -181,9 +187,10 @@ func (m message) Metrics(sensorNames map[int]string) (metrics.MetricSet, error) 
 			Value: fmt.Sprintf("%g", m.TemperatureC),
 		},
 		metrics.Metric{
-			Name:  "wh31e_temperature_f",
-			Type:  "gauge",
-			Tags:  tags,
+			Name: "wh31e_temperature_f",
+			Type: "gauge",
+			Tags: tags,
+			//revive:disable-next-line:add-constant
 			Value: fmt.Sprintf("%g", m.TemperatureC*1.8+32),
 		},
 	}, nil

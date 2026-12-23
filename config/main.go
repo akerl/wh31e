@@ -1,3 +1,4 @@
+// Package config defines config schema
 package config
 
 import (
@@ -20,7 +21,8 @@ type Config struct {
 	SensorNames map[int]string `json:"sensor_names"`
 }
 
-// LoadConfig creates a config from a file path, using the default if none is provided
+// LoadConfig creates a config from a file path,
+// using the default if none is provided
 func LoadConfig(customPath string) (Config, error) {
 	var c Config
 

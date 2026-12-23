@@ -1,3 +1,4 @@
+// wh31e pulls metrics from hygrometer sensors
 package main
 
 import (
